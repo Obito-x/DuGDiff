@@ -1,42 +1,59 @@
 import argparse
 
-from sympy import false
-
 
 def parameter_parser():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--device", type=str, default="0", help="Device: cuda:num or cpu")
-    parser.add_argument("--path", type=str, default='D:\Postgraduate\semster_2\summer\BaseLine\ECMGD_Code——ADNI\\', help="Path of datasets")
+    p = argparse.ArgumentParser(
+        description="DiffRep: dual-view attention model for rs-fMRI connectomes "
+                    "(corrected implementation)")
 
-    parser.add_argument("--dataset", type=str, default="ADNI", help="Name of datasets")
-    parser.add_argument("--seed", type=int, default=123, help="Random seed for train-test split. Default is 42.")
-    parser.add_argument("--shuffle_seed", type=int, default=2, help="Random seed for train-test split. Default is 42.")
-    parser.add_argument("--fix_seed", action='store_true', default=True, help="Fix random seed")
+    # data ------------------------------------------------------------
+    p.add_argument("--data", type=str, default="",
+                   help="path to the .npy dict with time series and labels")
+    p.add_argument("--dataset", type=str, default="ADNI")
+    p.add_argument("--timeseries-key", type=str, default="timeseries",
+                   help="dict key of the time-series array (ADHD file uses 'timeseires')")
+    p.add_argument("--label-key", type=str, default="label")
+    p.add_argument("--roi", type=int, default=0,
+                   help="keep the first N ROIs; 0 = keep all")
+    p.add_argument("--max-frames", type=int, default=90,
+                   help="keep the first N time points; 0 = use the longest scan")
+    p.add_argument("--ts-node-axis", choices=["time", "roi"], default="time",
+                   help="node axis of the time-series view. 'time' reproduces the "
+                        "published ADNI runs (requires #frames == #ROIs); 'roi' "
+                        "makes ROIs the nodes of both views and is needed to run "
+                        "all 190 ROIs of the ADHD file")
+    p.add_argument("--device", type=str, default="auto",
+                   help="auto | cpu | cuda | cuda:0 ...")
 
-    parser.add_argument('--hidden_channels', type=int, default=64, help="Number of hidden channels")
-    parser.add_argument('--alpha', type=float, default=0.01, help='Weight for residual link')
-    parser.add_argument('--layers', type=int, default=1, help='Number of layers')
+    # model -----------------------------------------------------------
+    p.add_argument("--hidden-channels", type=int, default=64)
+    p.add_argument("--alpha", type=float, default=0.01,
+                   help="residual weight of the attention update")
+    p.add_argument("--layers", type=int, default=1)
+    p.add_argument("--dropout", type=float, default=0.5)
 
-    parser.add_argument('--lr', type=float, default=5e-3, help='Learning rate')
-    parser.add_argument('--weight_decay', type=float, default=5e-4, help='Weight decay')
-    parser.add_argument('--dropout', type=float, default=0.5, help='Dropout rate')
+    # optimisation ----------------------------------------------------
+    p.add_argument("--lr", type=float, default=5e-3)
+    p.add_argument("--weight-decay", type=float, default=5e-4)
+    p.add_argument("--num-epoch", type=int, default=100)
+    p.add_argument("--clip", type=float, default=1.0,
+                   help="gradient-norm clip; 0 disables")
+    p.add_argument("--n-repeated", type=int, default=5)
+    p.add_argument("--seed", type=int, default=123,
+                   help="base seed; run i uses seed + i")
+    p.add_argument("--shuffle-seed", type=int, default=2,
+                   help="split seed; with --vary-split each run uses seed + i instead")
 
-    parser.add_argument("--n_repeated", type=int, default=5, help="Number of repeated times. Default is 10.")
-    parser.add_argument("--save_results", action='store_true', default=True, help="Save results")
-    parser.add_argument("--save_all", action='store_true', default=True, help="Save all results")
-    parser.add_argument("--save_loss", action='store_true', default=True, help="Save loss")
-    parser.add_argument("--save_ACC", action='store_true', default=True, help="Save accuracy")
-    parser.add_argument("--save_F1", action='store_true', default=True, help="Save F1 score")
+    # protocol --------------------------------------------------------
+    p.add_argument("--train-ratio", type=float, default=0.7)
+    p.add_argument("--val-ratio", type=float, default=0.2)
+    p.add_argument("--vary-split", action="store_true",
+                   help="draw a new train/val/test split for every run")
+    p.add_argument("--use-common-feature-removal", action="store_true",
+                   help="enable SVD-guided feature dropping (the paper's full model)")
+    p.add_argument("--n-remove-features", type=int, default=5,
+                   help="number of feature dimensions dropped from each view")
 
-    parser.add_argument("--train_ratio", type=float, default=0.7, help="Ratio of train samples")
-    parser.add_argument("--val_ratio", type=float, default=0.2, help="Ratio of validate samples")
-    parser.add_argument("--num_epoch", type=int, default=100, help="Number of training epochs. Default is 200.")
-
-    parser.add_argument("--use_common_feature_removal", action='store_true', default=False,
-                       help="Whether to use common feature removal")
-    parser.add_argument("--n_remove_features", type=int, default=5,
-                       help="Number of features to remove from top and bottom (total removed = n_remove_features * 2)")
-
-    args = parser.parse_args()
-
-    return args
+    # output ----------------------------------------------------------
+    p.add_argument("--out", type=str, default="", help="optional JSON result file")
+    return p.parse_args()

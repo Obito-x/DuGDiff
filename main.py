@@ -1,52 +1,55 @@
-import os
+import json
 import warnings
-import random
-import torch
-import configparser
+
 import numpy as np
+import torch
+
 from args import parameter_parser
-from utils import tab_printer
 from train import train
-from scipy.io import savemat
-from plot_function import draw_tsne
-import time
 
-if __name__ == '__main__':
-    warnings.filterwarnings('ignore')
+
+def pick_device(name):
+    if name == "auto":
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    return torch.device(name)
+
+
+def main():
+    warnings.filterwarnings("ignore")
     args = parameter_parser()
+    if not args.data:
+        raise SystemExit("--data is required")
+    device = pick_device(args.device)
 
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-
-    all_ACC = []
-    all_F1  = []
-    all_AUC = []
-    all_SEN = []
-    all_SPE = []
-    all_TIME = []
-
-    # Repeat experiment n_repeated times
+    results = []
     for i in range(args.n_repeated):
-        print(f"\n===== Run {i + 1}/{args.n_repeated} =====")
-        ACC, F1, AUC, SEN, SPE, cost_time = train(args, device)
-        all_ACC.append(ACC)
-        all_F1.append(F1)
-        all_AUC.append(AUC)
-        if SEN is not None:
-            all_SEN.append(SEN)
-        if SPE is not None:
-            all_SPE.append(SPE)
-        all_TIME.append(cost_time)
+        seed = args.seed + i
+        split_seed = seed if args.vary_split else args.shuffle_seed
+        print(f"\n===== Run {i + 1}/{args.n_repeated} "
+              f"(seed={seed}, split_seed={split_seed}) =====")
+        res = train(args, device, seed, split_seed)
+        res.update({"run": i, "seed": seed, "split_seed": split_seed})
+        results.append(res)
+        print(f"ACC={res['acc']:.4f} AUC={res['auc']:.4f} F1={res['f1']:.4f} "
+              f"SPE={res['spe']:.4f} SEN={res['sen']:.4f} "
+              f"(best val {res['best_val_acc']:.4f} @ epoch {res['best_epoch']}, "
+              f"{res['seconds']:.1f}s)")
 
-    # Report mean and std over runs
-    print("\n==================== Final Results ====================")
-    print(f"ACC: {np.mean(all_ACC):.4f} ± {np.std(all_ACC):.4f}")
-    print(f"F1:  {np.mean(all_F1):.4f}  ± {np.std(all_F1):.4f}")
-    print(f"AUC: {np.mean(all_AUC):.4f} ± {np.std(all_AUC):.4f}")
+    keys = ["acc", "auc", "f1", "spe", "sen"]
+    summary = {}
+    print(f"\n=== {args.dataset}: mean +/- std over {args.n_repeated} runs ===")
+    for k in keys:
+        vals = np.array([r[k] for r in results], dtype=float)
+        summary[k] = [float(np.nanmean(vals)), float(np.nanstd(vals))]
+        print(f"{k.upper():4s} {summary[k][0]:.4f} +/- {summary[k][1]:.4f}")
 
-    if all_SEN:
-        print(f"SEN: {np.mean(all_SEN):.4f} ± {np.std(all_SEN):.4f}")
-    if all_SPE:
-        print(f"SPE: {np.mean(all_SPE):.4f} ± {np.std(all_SPE):.4f}")
+    out = {"dataset": args.dataset, "args": vars(args),
+           "runs": results, "summary": summary}
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            json.dump(out, fh, indent=2, ensure_ascii=False)
+        print(f"[saved] {args.out}")
 
-    print(f"Time: {np.mean(all_TIME):.2f} ± {np.std(all_TIME):.2f} s")
-    print("=======================================================")
+
+if __name__ == "__main__":
+    main()
