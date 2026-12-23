@@ -1,6 +1,6 @@
 """Data loading, view construction, normalisation and feature dropping.
 
-Fixes with respect to the public GL_DiffBN code:
+Fixes with respect to the previous version of this code:
   * feature dropping ranks the *feature* axis of each view and deletes that
     same axis (the public code ranked one axis and deleted another);
   * the first left singular vector is used in absolute value (the public

@@ -1,4 +1,4 @@
-"""DiffRep model: intra-view attention, inter-view attention, view fusion."""
+"""DuGDiff model: intra-view attention, inter-view attention, view fusion."""
 
 import math
 
@@ -122,7 +122,7 @@ class ViewAttentionFusion(nn.Module):
         return (weights * view_features).sum(0)
 
 
-class GL_DiffBN(nn.Module):
+class DuGDiff(nn.Module):
     def __init__(self, in_channels_list, hidden_channels, out_channels, view, args):
         super().__init__()
         self.view = len(in_channels_list)

@@ -3,7 +3,7 @@ import argparse
 
 def parameter_parser():
     p = argparse.ArgumentParser(
-        description="DiffRep: dual-view attention model for rs-fMRI connectomes "
+        description="DuGDiff: Dual-View Graph Diffusion for rs-fMRI-based Brain Connectomes"
                     "(corrected implementation)")
 
     # data ------------------------------------------------------------

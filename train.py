@@ -6,7 +6,7 @@ import torch
 from sklearn.metrics import accuracy_score
 
 from data import load_data
-from model import GL_DiffBN
+from model import DuGDiff
 from utils import get_evaluation_results
 
 
@@ -30,7 +30,7 @@ def train(args, device, seed, split_seed):
     num_classes = int(labels.max().item()) + 1
     input_dims = [feature_list[v].shape[2] for v in range(num_view)]
 
-    model = GL_DiffBN(input_dims, args.hidden_channels, num_classes,
+    model = DuGDiff(input_dims, args.hidden_channels, num_classes,
                       num_view, args).to(device)
     criterion = torch.nn.CrossEntropyLoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr,
